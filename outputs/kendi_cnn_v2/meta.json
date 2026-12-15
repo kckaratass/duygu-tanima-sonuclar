@@ -1,0 +1,37 @@
+{
+  "classes": [
+    "angry",
+    "disgust",
+    "fear",
+    "happy",
+    "neutral",
+    "sad",
+    "surprise"
+  ],
+  "mean": [
+    0.5077385645198977
+  ],
+  "std": [
+    0.25507757762368727
+  ],
+  "n_total": 35887,
+  "n_trainpool": 28709,
+  "n_test": 7178,
+  "class_counts": {
+    "angry": 4953,
+    "disgust": 547,
+    "fear": 5121,
+    "happy": 8989,
+    "neutral": 6198,
+    "sad": 6077,
+    "surprise": 4002
+  },
+  "args": {
+    "arch": "kendi_cnn_v2",
+    "folds": 5,
+    "cv_epochs": 15,
+    "final_epochs": 60,
+    "ensemble": 3,
+    "tta": true
+  }
+}
