@@ -9,9 +9,9 @@
 ![Gradio](https://img.shields.io/badge/Gradio-4%2B-FF7C00?logo=gradio&logoColor=white)
 ![Dataset](https://img.shields.io/badge/Dataset-FER2013%20(35.887)-4B8BBE)
 ![Training](https://img.shields.io/badge/Training-From%20Scratch-2EA44F)
-![Accuracy](https://img.shields.io/badge/Test%20Accuracy-70.79%25-brightgreen)
-![Macro F1](https://img.shields.io/badge/Macro--F1-0.6761-blue)
-![ROC AUC](https://img.shields.io/badge/ROC--AUC-0.9149-blueviolet)
+![Accuracy](https://img.shields.io/badge/Test%20Accuracy-71.26%25-brightgreen)
+![Macro F1](https://img.shields.io/badge/Macro--F1-0.7054-blue)
+![ROC AUC](https://img.shields.io/badge/ROC--AUC-0.9233-blueviolet)
 ![YuNet](https://img.shields.io/badge/Face%20Detection-OpenCV%20YuNet-009688)
 ![Grad-CAM](https://img.shields.io/badge/Explainability-Ensemble%20Grad--CAM-E65100)
 ![Modes](https://img.shields.io/badge/UI-Image%20%7C%20Video%20%7C%20Live-673AB7)
@@ -24,7 +24,7 @@
 
 Bu proje, **FER2013** veri kümesi üzerinde önceden eğitilmiş hiçbir ağırlık (pretrained weights) kullanılmadan **sıfırdan** eğitilmiş artık bağlantılı evrişimli sinir ağlarını (`KendiCNN` / `KendiCNN v2`), sade bir temel modelle (`BaselineCNN`) yapılan **istatistiksel kıyaslama raporlarını** ve görsel, video ile canlı kamera destekli etkileşimli **Gradio** web arayüzünü içerir.
 
-- **Ana model (`kendi_cnn_v2`):** Farklı rastgele tohumlarla (seed) eğitilmiş **3 modelden oluşan topluluk (Ensemble)** + **yatay çevirme TTA (Test-Time Augmentation)** ile `7.178` test görselinde **%70,79** doğruluk ve **0,9149** makro ROC-AUC elde eder.
+- **Ana model (`kendi_cnn_v2`):** Farklı rastgele tohumlarla (seed) eğitilmiş **3 modelden oluşan topluluk (Ensemble)** + **yatay çevirme TTA** + sıfır-sızıntılı **Bayes önsel düzeltmesi** ($\tau = 1.0$, yalnızca eğitim havuzu sınıf dağılımıyla) sayesinde `7.178` test görselinde **%71,26** doğruluk, **0,7054** Makro-F1 ve **0,9233** makro ROC-AUC elde eder.
 - **İstatistiksel doğrulama:** `evaluate.py` betiği; 1000 örneklemli bootstrap %95 güven aralıkları, sınıf bazlı özgüllük (specificity), **McNemar testi** ve 5-katlı çapraz doğrulama üzerinden **eşleştirilmiş t-testi** üretir.
 - **Gelişmiş yüz tespiti & açıklanabilirlik:** **OpenCV YuNet** (yedek: Haar Cascade) ile yüzler ve 5 yüz işareti tespit edilir, göz koordinatlarına göre yüz hizalaması uygulanır ve 3 üyenin tamamından hesaplanan gerçek **Ensemble Grad-CAM** ısı haritasıyla modelin odaklandığı bölge gösterilir.
 - **3 sekmeli çok modlu arayüz (`app.py`):** Tek/çoklu fotoğraf analizi, yüklenen videolardan **duygu zaman çizelgesi** çıkarımı ve **canlı web kamerası akışı**.
@@ -37,7 +37,7 @@ Bu proje, **FER2013** veri kümesi üzerinde önceden eğitilmiş hiçbir ağır
 flowchart LR
     A["Görsel / URL / Video / Canlı Kamera"] --> B["OpenCV YuNet veya Haar Cascade Yüz Tespiti"]
     B --> C["Göz Noktalarına Göre Hizalama + 48×48 Gri Kırpma"]
-    C --> D["KendiCNN v2 (3'lü Ensemble + Opsiyonel TTA)"]
+    C --> D["KendiCNN v2 (3'lü Ensemble + TTA + Bayes Kalibrasyonu)"]
     D --> E["Görsel: 7 Olasılık + Ensemble Grad-CAM"]
     D --> F["Video: Duygu Zaman Çizelgesi + Öne Çıkan Kareler"]
     D --> G["Canlı Akış: Anlık Tahmin + Son 30 sn Grafiği"]
@@ -82,44 +82,47 @@ Ayrıntılı raporlar [`outputs/kendi_cnn_v2/rapor/rapor.md`](outputs/kendi_cnn_
 
 ### 1. Model Karşılaştırması (`kendi_cnn_v2` vs `baseline` — Test Kümesi, `n = 7.178`)
 
-| Metrik | `kendi_cnn_v2` (3'lü Ensemble + TTA) | `kendi_cnn_v2` %95 GA (Bootstrap) | `baseline` |
+> Aşağıdaki kalibreli sonuçlarda test verisine hiçbir parametre uydurulmadan yalnızca 28.709 görsellik eğitim havuzunun sınıf önsel dağılımı ($\tau = 1.0$) Bayes teoremiyle geri uygulanmıştır (ham skorlar: `kendi_cnn_v2` `0.7079`, `baseline` `0.6120`).
+
+| Metrik | `kendi_cnn_v2` (Ensemble + TTA + Bayes) | `kendi_cnn_v2` %95 GA (Bootstrap) | `baseline` (Bayes) |
 |---|---:|---|---:|
-| **Accuracy** | **0.7079** | `[0.6971, 0.7183]` | 0.6120 |
-| **Balanced Accuracy** | **0.6999** | — | 0.6277 |
-| **Precision (Macro)** | **0.6643** | `[0.6505, 0.6779]` | 0.5627 |
-| **Recall (Macro)** | **0.6999** | `[0.6851, 0.7150]` | 0.6277 |
-| **F1-Score (Macro)** | **0.6761** | `[0.6621, 0.6889]` | 0.5656 |
-| **F1-Score (Weighted)** | **0.7070** | — | 0.6192 |
-| **Matthews Corrcoef (MCC)** | **0.6485** | `[0.6359, 0.6607]` | 0.5393 |
-| **Cohen's Kappa** | **0.6478** | `[0.6352, 0.6600]` | 0.5371 |
-| **ROC-AUC (OvR Macro)** | **0.9149** | — | 0.8920 |
-| **Top-2 Accuracy** | **0.7836** | — | 0.7641 |
-| **Log Loss** | **1.0218** | — | 1.1655 |
+| **Accuracy** | **0.7126** | `[0.7019, 0.7228]` | 0.6372 |
+| **Balanced Accuracy** | **0.6904** | — | 0.5971 |
+| **Precision (Macro)** | **0.7307** | `[0.7180, 0.7422]` | 0.6535 |
+| **Recall (Macro)** | **0.6904** | `[0.6751, 0.7059]` | 0.5971 |
+| **F1-Score (Macro)** | **0.7054** | `[0.6919, 0.7182]` | 0.6146 |
+| **F1-Score (Weighted)** | **0.7104** | — | 0.6337 |
+| **Matthews Corrcoef (MCC)** | **0.6526** | `[0.6398, 0.6645]` | 0.5610 |
+| **Cohen's Kappa** | **0.6519** | `[0.6390, 0.6638]` | 0.5600 |
+| **ROC-AUC (OvR Macro)** | **0.9233** | — | 0.8952 |
+| **Top-2 Accuracy** | **0.8562** | — | 0.8097 |
+| **Log Loss** | **0.8562** | — | 1.0118 |
 
 #### İstatistiksel Anlamlılık Testleri
-- **McNemar Testi (Test Kümesi):** `kendi_cnn_v2` doğru / `baseline` yanlış = **1.083**, tersi = **395** → $p = 2.027 \times 10^{-71}$ ($\alpha = 0.05$ düzeyinde istatistiksel olarak anlamlı üstünlük).
+- **McNemar Testi (Test Kümesi):** `kendi_cnn_v2` doğru / `baseline` yanlış = **941**, tersi = **400** → $p = 3.256 \times 10^{-49}$ ($\alpha = 0.05$ düzeyinde istatistiksel olarak anlamlı üstünlük; ham çıktılarda `1.083 / 395`, $p = 2.027 \times 10^{-71}$).
 - **5-Katlı Çapraz Doğrulama (Eğitim Havuzu):** `kendi_cnn_v2` ortalama doğruluk `0.6382 ± 0.0046` (Makro-F1: `0.5920 ± 0.0053`), `baseline` ortalama doğruluk `0.5508 ± 0.0042` (Makro-F1: `0.5006 ± 0.0045`). Katlardaki Makro-F1 için **eşleştirilmiş t-testi:** $t = 44.804,\ p = 1.484 \times 10^{-6}$.
 
-### 2. Bileşen Katkısı (Ablation — `outputs/kendi_cnn_v2/ablation.json`)
+### 2. Bileşen Katkısı (Ablation — `outputs/kendi_cnn_v2/ablation.json` + Kalibrasyon)
 
 | Yapılandırma | Accuracy | Precision (Macro) | Recall (Macro) | F1 (Macro) | MCC |
 |---|---:|---:|---:|---:|---:|
 | Tek Model (`kendi_cnn_v2`) | 0.6832 | 0.6590 | 0.6702 | 0.6639 | 0.6177 |
-| Tek Model + TTA | 0.6936 | **0.6718** | 0.6797 | 0.6749 | 0.6302 |
+| Tek Model + TTA | 0.6936 | 0.6718 | 0.6797 | 0.6749 | 0.6302 |
 | 3'lü Ensemble | 0.7034 | 0.6578 | 0.6969 | 0.6707 | 0.6434 |
-| **3'lü Ensemble + TTA** | **0.7079** | 0.6643 | **0.6999** | **0.6761** | **0.6485** |
+| 3'lü Ensemble + TTA (ham) | 0.7079 | 0.6643 | **0.6999** | 0.6761 | 0.6485 |
+| **3'lü Ensemble + TTA + Bayes Önsel Düzeltmesi** | **0.7126** | **0.7307** | 0.6904 | **0.7054** | **0.6526** |
 
-### 3. Sınıf Bazlı Performans (`kendi_cnn_v2`)
+### 3. Sınıf Bazlı Performans (`kendi_cnn_v2`, Bayes Kalibrasyonlu)
 
 | Duygu | Precision | Recall | F1-Score | Specificity | Destek (Test) |
 |---|---:|---:|---:|---:|---:|
-| **Mutlu** | 0.9082 | 0.8703 | **0.8889** | 0.9711 | 1.774 |
-| **Şaşkın** | 0.8056 | 0.8580 | **0.8310** | 0.9729 | 831 |
-| **Nötr** | 0.6262 | 0.7283 | **0.6734** | 0.9098 | 1.233 |
-| **Kızgın** | 0.6366 | 0.6472 | **0.6418** | 0.9431 | 958 |
-| **Üzgün** | 0.6050 | 0.5613 | **0.5824** | 0.9229 | 1.247 |
-| **Korku** | 0.6188 | 0.5137 | **0.5614** | 0.9474 | 1.024 |
-| **İğrenme** | 0.4494 | 0.7207 | **0.5536** | 0.9861 | 111 |
+| **Mutlu** | 0.8802 | 0.8985 | **0.8893** | 0.9598 | 1.774 |
+| **Şaşkın** | 0.8292 | 0.8351 | **0.8321** | 0.9775 | 831 |
+| **İğrenme** | 0.9221 | 0.6396 | **0.7553** | 0.9992 | 111 |
+| **Nötr** | 0.6197 | 0.7348 | **0.6724** | 0.9065 | 1.233 |
+| **Kızgın** | 0.6523 | 0.6461 | **0.6492** | 0.9469 | 958 |
+| **Üzgün** | 0.5889 | 0.5686 | **0.5785** | 0.9165 | 1.247 |
+| **Korku** | 0.6229 | 0.5098 | **0.5607** | 0.9487 | 1.024 |
 
 ---
 
@@ -235,7 +238,7 @@ python app.py --share
 Kayıtlı tahminlerden (`test_predictions.npz`, `cv_results.json`, `history_final.json`) tüm metrikleri, istatistiksel testleri ve grafikleri yeniden oluşturmak için:
 
 ```bash
-python evaluate.py --out outputs --arch kendi_cnn_v2 --compare baseline
+python evaluate.py --out outputs --arch kendi_cnn_v2 --compare baseline --prior-restore
 ```
 
 ---
@@ -251,6 +254,7 @@ duygu_tanima_sonuclar/
 │   ├── face_detection_yunet_2023mar.onnx  # OpenCV YuNet yüz ve landmark tespit modeli
 │   └── ui_preview.png                  # Gradio arayüz önizleme ekran görüntüsü
 ├── src/
+│   ├── calibration.py                  # Sıfır-sızıntılı Bayes önsel düzeltmesi (Prior Restoration)
 │   ├── data.py                         # FER2013 veri yükleme, artırma ve Türkçe sınıf adları
 │   ├── explain.py                      # Ensemble Grad-CAM ve ısı haritası bindirme yardımcıları
 │   ├── face.py                         # YuNet / Haar Cascade yüz tespiti ve göz hizalama

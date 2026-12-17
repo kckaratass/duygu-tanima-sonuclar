@@ -27,6 +27,7 @@ import requests
 import torch
 from torchvision import transforms
 
+from src.calibration import apply_prior_restoration, compute_train_prior
 from src.data import TR_NAMES
 from src.explain import GradCAM, overlay_cam
 from src.face import DetectedFace, crop_face, detect_faces, eye_tilt_angle
@@ -464,6 +465,9 @@ def build_ui(ckpt_path):
     mp = Path(ckpt_path).parent / "rapor" / "metrics.json"
     if mp.exists():
         mt = json.load(open(mp, encoding="utf-8"))["test"]
+    meta_path = Path(ckpt_path).parent / "meta.json"
+    meta_obj = json.load(open(meta_path, encoding="utf-8")) if meta_path.exists() else None
+    train_prior = compute_train_prior(meta_obj, classes)
     n_members = len(ck.get("state_dicts") or [0])
     ens_txt = f"{n_members}× Ensemble" if n_members > 1 else "Tek Model"
     tta_txt = " + TTA" if ck.get("tta") else ""
@@ -507,27 +511,29 @@ def build_ui(ckpt_path):
     except OSError:
         font = ImageFont.load_default()
 
-    def classify(face_gray, use_tta=None):
+    def classify(face_gray, use_tta=None, use_prior=True):
         tta_on = bool(ck.get("tta")) if use_tta is None else bool(use_tta)
         x = tf(face_gray).unsqueeze(0)
         with torch.no_grad():
             views = [x, torch.flip(x, dims=[3])] if tta_on else [x]
             prob = torch.stack([torch.softmax(model(v), 1) for v in views]).mean(0)[0].numpy()
+        if use_prior and train_prior is not None:
+            prob = apply_prior_restoration(prob, train_prior, tau=1.0)
         return x, prob
 
     def fail(msg):
         return None, None, None, None, _render_verdict_error(msg), [], [], gr.update(choices=[], value=None)
 
-    def predict(img, url, threshold, detector_choice, align_enabled, cls_choice):
+    def predict(img, url, threshold, detector_choice, align_enabled, prior_enabled, cls_choice):
         try:
-            return _predict(img, url, threshold, detector_choice, align_enabled, cls_choice)
+            return _predict(img, url, threshold, detector_choice, align_enabled, prior_enabled, cls_choice)
         except ValueError as e:
             return fail(str(e))
         except Exception as e:
             traceback.print_exc()
             return fail(f"Beklenmeyen hata: {type(e).__name__}: {e}")
 
-    def _predict(img, url, threshold, detector_choice, align_enabled, cls_choice):
+    def _predict(img, url, threshold, detector_choice, align_enabled, prior_enabled, cls_choice):
         if url and url.strip():
             img = fetch_url(url)
         if img is None:
@@ -556,7 +562,7 @@ def build_ui(ckpt_path):
             tilt = eye_tilt_angle(face_obj) if align_enabled else None
             aligned_used = tilt is not None and 2.0 < abs(tilt) <= 35.0
             g = crop_face(img, face_obj, align=align_enabled)
-            x, prob = classify(g)
+            x, prob = classify(g, use_prior=prior_enabled)
             k = int(prob.argmax())
             _draw_face_box(draw, i, face_obj.box, k, prob, classes, tr, font)
             rows.append([i + 1, tr[k], f"%{prob[k]*100:.1f}"] + [f"{p*100:.1f}" for p in prob])
@@ -582,6 +588,7 @@ def build_ui(ckpt_path):
         else:
             align_txt = "Kapalı"
         cam_txt = f"Ensemble Grad-CAM ({cam.n_members} model)" if cam.n_members > 1 else "Grad-CAM"
+        cal_txt = "Bayes kalibrasyonu" if prior_enabled else "Ham olasılık"
         verdict_html = _render_verdict_result(
             tr[k],
             COLORS.get(classes[k], (99, 102, 241)),
@@ -590,7 +597,7 @@ def build_ui(ckpt_path):
             len(faces) if not note else 0,
             used_detector,
             align_txt,
-            cam_txt,
+            f"{cam_txt} · {cal_txt}",
             no_face_warning=bool(note),
         )
         choices = [f["label"] for f in faces_state]
@@ -702,6 +709,7 @@ def build_ui(ckpt_path):
                                 label="Yüz tespit modeli",
                             )
                             align_cb = gr.Checkbox(value=True, label="Göz hizalama (YuNet landmark)")
+                            prior_cb = gr.Checkbox(value=True, label="Bayes önsel düzeltmesi (kalibrasyon)")
                             thr = gr.Slider(0.3, 0.9, 0.5, step=0.05, label="Kararsızlık uyarı eşiği")
                     with gr.Column(scale=7):
                         verdict = gr.HTML(
@@ -734,7 +742,7 @@ def build_ui(ckpt_path):
                     table = gr.Dataframe(headers=headers, label="Tüm yüzler için ayrıntı", wrap=True)
 
                 outs = [annotated, probs, face, heat, verdict, table, faces_state, face_sel]
-                inps = [inp, url, thr, detector_choice, align_cb, cls_sel]
+                inps = [inp, url, thr, detector_choice, align_cb, prior_cb, cls_sel]
                 btn.click(predict, inps, outs)
                 url.submit(predict, inps, outs)
                 face_sel.change(update_inspect, [faces_state, face_sel, cls_sel], [probs, face, heat])

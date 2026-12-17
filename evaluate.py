@@ -29,6 +29,7 @@ from sklearn.metrics import (accuracy_score, auc, average_precision_score, balan
                              recall_score, roc_auc_score, roc_curve, top_k_accuracy_score)
 from sklearn.preprocessing import label_binarize
 
+from src.calibration import apply_prior_restoration, compute_train_prior
 from src.data import TR_NAMES
 
 plt.rcParams.update({"figure.dpi": 130, "font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
@@ -173,14 +174,23 @@ def main():
     ap.add_argument("--out", default="outputs")
     ap.add_argument("--arch", default="kendi_cnn")
     ap.add_argument("--compare", default=None, help="karşılaştırılacak ikinci model (örn. baseline)")
+    ap.add_argument("--prior-restore", action="store_true",
+                    help="Eğitim havuzu önsel dağılımıyla Bayes kalibrasyonu uygular (tau=1.0)")
     args = ap.parse_args()
 
     d = Path(args.out) / args.arch
     rd = d / "rapor"; rd.mkdir(exist_ok=True)
-    meta = json.load(open(d / "meta.json"))
+    meta = json.load(open(d / "meta.json", encoding="utf-8"))
     classes = [TR_NAMES.get(c, c) for c in meta["classes"]]; n = len(classes)
     t = np.load(d / "test_predictions.npz")
     y, p, prob = t["y_true"], t["y_pred"], t["y_prob"]
+
+    m_raw = all_metrics(y, p, prob, n)
+    prior = None
+    if args.prior_restore:
+        prior = compute_train_prior(meta, meta["classes"], y_test=y)
+        prob = apply_prior_restoration(prob, prior, tau=1.0)
+        p = prob.argmax(axis=1)
 
     m = all_metrics(y, p, prob, n)
     ci = bootstrap_ci(y, p, prob, n)
@@ -196,12 +206,15 @@ def main():
     plot_history(d / "history_final.json", rd / "training_curves.png")
 
     result = {"test": m, "test_ci95_bootstrap": ci, "n_test": int(len(y))}
+    if args.prior_restore and prior is not None:
+        result["test_raw"] = m_raw
+        result["prior_restoration"] = {"enabled": True, "tau": 1.0, "train_prior": prior.tolist()}
 
     cv_txt = ""
     cv_path = d / "cv_results.json"
     df_cmp = None
     if cv_path.exists():
-        cv = json.load(open(cv_path))
+        cv = json.load(open(cv_path, encoding="utf-8"))
         cvs, df = cv_summary(cv["folds"])
         result["cv"] = cvs
         cv_txt = "\n## 5-katlı çapraz doğrulama (eğitim havuzu)\n\n| Metrik | Ortalama | Std | %95 GA (t) |\n|---|---|---|---|\n"
@@ -212,9 +225,16 @@ def main():
     if args.compare:
         d2 = Path(args.out) / args.compare
         t2 = np.load(d2 / "test_predictions.npz")
-        m2 = all_metrics(t2["y_true"], t2["y_pred"], t2["y_prob"], n)
-        mc = mcnemar(y, p, t2["y_pred"])
+        y2, p2, prob2 = t2["y_true"], t2["y_pred"], t2["y_prob"]
+        m2_raw = all_metrics(y2, p2, prob2, n)
+        if args.prior_restore and prior is not None:
+            prob2 = apply_prior_restoration(prob2, prior, tau=1.0)
+            p2 = prob2.argmax(axis=1)
+        m2 = all_metrics(y2, p2, prob2, n)
+        mc = mcnemar(y, p, p2)
         result["comparison"] = {"model_b": args.compare, "model_b_test": m2, "mcnemar": mc}
+        if args.prior_restore:
+            result["comparison"]["model_b_test_raw"] = m2_raw
         cmp_txt = (f"\n## Model karşılaştırması: {args.arch} vs {args.compare}\n\n"
                    f"| Metrik | {args.arch} | {args.compare} |\n|---|---|---|\n")
         for k in ["accuracy", "f1_macro", "mcc", "roc_auc_ovr_macro"]:
@@ -224,17 +244,28 @@ def main():
                     f"({'anlamlı fark, α=0.05' if mc['p_value'] < 0.05 else 'anlamlı fark yok, α=0.05'})\n")
         cv2 = d2 / "cv_results.json"
         if cv_path.exists() and cv2.exists():
-            f_a = [f["f1_macro"] for f in json.load(open(cv_path))["folds"]]
-            f_b = [f["f1_macro"] for f in json.load(open(cv2))["folds"]]
+            f_a = [f["f1_macro"] for f in json.load(open(cv_path, encoding="utf-8"))["folds"]]
+            f_b = [f["f1_macro"] for f in json.load(open(cv2, encoding="utf-8"))["folds"]]
             tt = stats.ttest_rel(f_a, f_b)
             result["comparison"]["paired_ttest_cv_f1"] = {"t": float(tt.statistic), "p_value": float(tt.pvalue)}
             cmp_txt += (f"\n**Eşleştirilmiş t-testi (katlardaki makro-F1):** t = {tt.statistic:.3f}, "
                         f"p = {tt.pvalue:.4g}\n")
-            _, df_cmp = cv_summary(json.load(open(cv2))["folds"])
+            _, df_cmp = cv_summary(json.load(open(cv2, encoding="utf-8"))["folds"])
     if cv_path.exists():
         plot_cv(df, rd / "cv_boxplot.png", df_cmp, args.arch, args.compare or "")
 
-    json.dump(result, open(rd / "metrics.json", "w"), ensure_ascii=False, indent=2, default=float)
+    json.dump(result, open(rd / "metrics.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2, default=float)
+
+    prior_txt = ""
+    if args.prior_restore and prior is not None:
+        prior_txt = (
+            "\n### Bayes Önsel Düzeltmesi (Ham vs Kalibre, τ = 1.0)\n\n"
+            "> Yalnızca 28.709 görsellik eğitim havuzunun sınıf önsel olasılıkları kullanılmıştır "
+            "(test verisinden parametre öğrenilmemiştir).\n\n"
+            "| Metrik | Ham Çıktı | Bayes Kalibrasyonlu |\n|---|---|---|\n"
+        )
+        for k in ["accuracy", "f1_macro", "mcc", "roc_auc_ovr_macro", "log_loss"]:
+            prior_txt += f"| {k} | {m_raw[k]:.4f} | {m[k]:.4f} |\n"
 
     md = [f"# Değerlendirme raporu: {args.arch}\n",
           f"Sınıflar ({n}): {', '.join(classes)}  \nToplam görsel: {meta['n_total']} | "
@@ -243,6 +274,8 @@ def main():
     for k, v in m.items():
         c = ci.get(k)
         md.append(f"| {k} | {v:.4f} | {f'[{c[0]:.4f}, {c[1]:.4f}]' if c else '-'} |")
+    if prior_txt:
+        md.append(prior_txt)
     md.append("\n## Sınıf bazında\n\n" + per_class.round(4).to_markdown())
     md.append(cv_txt)
     md.append(cmp_txt)
