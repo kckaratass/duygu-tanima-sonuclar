@@ -184,6 +184,18 @@ Ayrıntılı raporlar [`outputs/kendi_cnn_v2/rapor/rapor.md`](outputs/kendi_cnn_
 
 ---
 
+## Akademik Poster
+
+Güncel mimari, Bayes kalibrasyon sonuçları, istatistiksel testler ve çok modlu arayüzü özetleyen tek sayfalık akademik poster ([**PDF olarak indir / aç**](poster/poster.pdf)):
+
+<p align="center">
+  <a href="poster/poster.pdf">
+    <img src="poster/poster.png" alt="Yüz İfadesinden Duygu Tanıma — Akademik Poster" width="72%">
+  </a>
+</p>
+
+---
+
 ## Kurulum ve Kullanım
 
 ### 1. Ortamı Hazırlama
@@ -253,6 +265,10 @@ duygu_tanima_sonuclar/
 ├── assets/
 │   ├── face_detection_yunet_2023mar.onnx  # OpenCV YuNet yüz ve landmark tespit modeli
 │   └── ui_preview.png                  # Gradio arayüz önizleme ekran görüntüsü
+├── poster/
+│   ├── build_poster.py                 # Verilerden tek sayfalık A1 poster üreteci
+│   ├── poster.pdf                      # Baskıya hazır revize akademik poster (PDF)
+│   └── poster.png                      # Poster önizleme görseli (PNG)
 ├── src/
 │   ├── calibration.py                  # Sıfır-sızıntılı Bayes önsel düzeltmesi (Prior Restoration)
 │   ├── data.py                         # FER2013 veri yükleme, artırma ve Türkçe sınıf adları
