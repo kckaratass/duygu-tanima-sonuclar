@@ -1,11 +1,11 @@
 """Duygu Tanıma Arayüzü (Gradio)
 
-Görsel yükle / sürükle-bırak / yapıştır, internetten bir bağlantı (URL) gir veya web kamerasından çek.
+Görsel yükle / sürükle-bırak / yapıştır, internetten bağlantı (URL) gir, video analiz et veya canlı kamerayı aç.
 Akış:
   1) OpenCV YuNet (veya seçilirse Haar Cascade) ile görüntüdeki yüzler ve yüz işaretleri bulunur.
   2) Her yüz göz noktalarına göre hizalanır, kırpılır, gri tonlamaya çevrilir, 48x48'e küçültülür (FER2013 formatı).
   3) Kendi yazdığımız CNN (veya 3'lü ensemble + TTA) her yüz için 7 duygunun olasılığını verir.
-  4) Ensemble Grad-CAM ile seçilen yüz ve duygu için modelin odaklandığı bölge gösterilir.
+  4) Görsel sekmesinde Ensemble Grad-CAM; video sekmesinde zaman çizelgesi; canlı sekmesinde anlık akış sunulur.
 
 Çalıştırma:  python app.py   ->  tarayıcıda http://127.0.0.1:7860
 """
@@ -17,6 +17,7 @@ import io
 import json
 from pathlib import Path
 import re
+import time
 import traceback
 from urllib.parse import urljoin
 
@@ -30,6 +31,7 @@ from src.data import TR_NAMES
 from src.explain import GradCAM, overlay_cam
 from src.face import DetectedFace, crop_face, detect_faces, eye_tilt_angle
 from src.model import Ensemble, build_model
+from src.video import analyze_video, plot_emotion_timeline, plot_live_history
 
 ROOT = Path(__file__).parent
 COLORS = {
@@ -119,6 +121,18 @@ def fetch_url(url: str) -> Image.Image:
     return _open_image_bytes(r.content, ctype)
 
 
+def _draw_face_box(draw: ImageDraw.ImageDraw, idx: int, box, pred_idx: int, prob, classes, tr, font):
+    col = COLORS.get(classes[pred_idx], (255, 255, 255))
+    bx, by, bw, bh = box
+    lw = max(2, bw // 40)
+    draw.rectangle([bx, by, bx + bw, by + bh], outline=col, width=lw)
+    label = f"{idx + 1}: {tr[pred_idx]} %{prob[pred_idx]*100:.0f}"
+    tb = draw.textbbox((bx, by), label, font=font)
+    top_y = max(0, by - (tb[3] - tb[1]) - 8)
+    draw.rectangle([bx, top_y, bx + (tb[2] - tb[0]) + 8, top_y + (tb[3] - tb[1]) + 8], fill=col)
+    draw.text((bx + 4, top_y + 2), label, fill="black", font=font)
+
+
 def build_ui(ckpt_path):
     model, ck, tf = load_model(ckpt_path)
     cam = GradCAM(model)
@@ -137,10 +151,11 @@ def build_ui(ckpt_path):
     except OSError:
         font = ImageFont.load_default()
 
-    def classify(face_gray):
+    def classify(face_gray, use_tta=None):
+        tta_on = bool(ck.get("tta")) if use_tta is None else bool(use_tta)
         x = tf(face_gray).unsqueeze(0)
         with torch.no_grad():
-            views = [x, torch.flip(x, dims=[3])] if ck.get("tta") else [x]
+            views = [x, torch.flip(x, dims=[3])] if tta_on else [x]
             prob = torch.stack([torch.softmax(model(v), 1) for v in views]).mean(0)[0].numpy()
         return x, prob
 
@@ -187,15 +202,7 @@ def build_ui(ckpt_path):
             g = crop_face(img, face_obj, align=align_enabled)
             x, prob = classify(g)
             k = int(prob.argmax())
-            col = COLORS.get(classes[k], (255, 255, 255))
-            bx, by, bw, bh = face_obj.box
-            lw = max(2, bw // 40)
-            draw.rectangle([bx, by, bx + bw, by + bh], outline=col, width=lw)
-            label = f"{i+1}: {tr[k]} %{prob[k]*100:.0f}"
-            tb = draw.textbbox((bx, by), label, font=font)
-            top_y = max(0, by - (tb[3] - tb[1]) - 8)
-            draw.rectangle([bx, top_y, bx + (tb[2] - tb[0]) + 8, top_y + (tb[3] - tb[1]) + 8], fill=col)
-            draw.text((bx + 4, top_y + 2), label, fill="black", font=font)
+            _draw_face_box(draw, i, face_obj.box, k, prob, classes, tr, font)
             rows.append([i + 1, tr[k], f"%{prob[k]*100:.1f}"] + [f"{p*100:.1f}" for p in prob])
             faces_state.append({
                 "label": f"Yüz {i+1}: {tr[k]} (%{prob[k]*100:.1f})",
@@ -255,56 +262,182 @@ def build_ui(ckpt_path):
             overlay_cam(entry["face_gray"], heat),
         )
 
+    def analyze_video_ui(video_path, sample_fps, max_frames, detector_choice, align_enabled):
+        try:
+            det_key = "yunet" if (detector_choice or "").startswith("YuNet") else "haar"
+            res = analyze_video(
+                video_path,
+                lambda g: classify(g)[1],
+                classes,
+                TR_NAMES,
+                COLORS,
+                detector=det_key,
+                align=align_enabled,
+                sample_fps=sample_fps,
+                max_frames=int(max_frames),
+            )
+            fig = plot_emotion_timeline(res["times"], res["probs"], classes, TR_NAMES, COLORS)
+            if res["detected"] == 0:
+                summary = (
+                    f"### ⚠️ Videoda yüz bulunamadı\n"
+                    f"Süre: **{res['duration']:.1f}s** · Örneklenen kare: **{res['sampled']}** · "
+                    f"Dedektör: **{res['used_detector']}**"
+                )
+            else:
+                summary = (
+                    f"## Baskın duygu: **{res['dominant_emotion']}** "
+                    f"(karelerin %{res['dominant_ratio']*100:.1f}'i)\n\n"
+                    f"Süre: **{res['duration']:.1f}s** · Örneklenen kare: **{res['sampled']}** · "
+                    f"Yüz bulunan: **{res['detected']}** · Dedektör: **{res['used_detector']}**"
+                )
+            return summary, fig, res["peak_gallery"], res["summary_rows"]
+        except ValueError as e:
+            return f"### ⚠️ {e}", None, [], []
+        except Exception as e:
+            traceback.print_exc()
+            return f"### ⚠️ Beklenmeyen hata: {type(e).__name__}: {e}", None, [], []
+
+    def stream_frame(frame, detector_choice, align_enabled, fast_mode, history):
+        history = list(history or [])
+        if frame is None:
+            return gr.update(), gr.update(), gr.update(), history
+        img = frame.convert("RGB")
+        if max(img.size) > 640:
+            img.thumbnail((640, 640))
+
+        det_key = "yunet" if (detector_choice or "").startswith("YuNet") else "haar"
+        faces, _ = detect_faces(img, detector=det_key)
+        annotated = img.copy()
+        draw = ImageDraw.Draw(annotated)
+        use_tta = False if fast_mode else None
+
+        prob_dict = None
+        if faces:
+            for i, face_obj in enumerate(faces[:4]):
+                g = crop_face(img, face_obj, align=align_enabled)
+                _, prob = classify(g, use_tta=use_tta)
+                k = int(prob.argmax())
+                _draw_face_box(draw, i, face_obj.box, k, prob, classes, tr, font)
+                if i == 0:
+                    now = time.monotonic()
+                    history.append((now, prob))
+                    history = [(t, p) for t, p in history if now - t <= 30.0][-60:]
+                    prob_dict = {t: float(p) for t, p in zip(tr, prob)}
+
+        fig = plot_live_history(history, classes, TR_NAMES, COLORS)
+        return annotated, prob_dict, fig, history
+
+    def clear_live():
+        return [], plot_live_history([], classes, TR_NAMES, COLORS), None
+
     headers = ["Yüz", "Tahmin", "Güven"] + [f"{t} %" for t in tr]
     cam_label = f"Ensemble Grad-CAM ({cam.n_members} model)" if cam.n_members > 1 else "Grad-CAM"
 
     with gr.Blocks(title="Yüz İfadesinden Duygu Tanıma") as demo:
         faces_state = gr.State([])
+        live_state = gr.State([])
         gr.Markdown(
             "# Yüz İfadesinden Duygu Tanıma\n"
             f"Sıfırdan yazılmış artık bağlantılı CNN ({ck['n_params']:,} parametre"
             f"{', ' + str(len(ck.get('state_dicts', [0]))) + ' modellik topluluk' if len(ck.get('state_dicts', [0])) > 1 else ''}), FER2013 ile eğitildi. "
             f"Sınıflar: {', '.join(tr)}\n\n{info}"
         )
-        with gr.Row():
-            with gr.Column(scale=1):
-                inp = gr.Image(
-                    type="pil",
-                    label="Görsel yükle, sürükle-bırak, yapıştır veya kameradan çek",
-                    sources=["upload", "clipboard", "webcam"],
-                )
-                url = gr.Textbox(label="…ya da internetten görsel bağlantısı (URL)", placeholder="https://.../yuz.jpg")
-                with gr.Row():
-                    detector_choice = gr.Radio(
-                        ["YuNet (Önerilen)", "Haar Cascade"],
-                        value="YuNet (Önerilen)",
-                        label="Yüz tespit modeli",
-                    )
-                    align_cb = gr.Checkbox(value=True, label="Göz hizalama (YuNet landmark)")
-                thr = gr.Slider(0.3, 0.9, 0.5, step=0.05, label="Kararsızlık uyarı eşiği")
-                btn = gr.Button("Duyguyu tanı", variant="primary")
-            with gr.Column(scale=1):
-                verdict = gr.Markdown()
-                annotated = gr.Image(label="Bulunan yüzler ve tahminler")
-                probs = gr.Label(num_top_classes=7, label="Seçili yüz için duygu olasılıkları")
-        with gr.Row():
-            face_sel = gr.Dropdown(choices=[], value=None, label="İncelenen yüz")
-            cls_sel = gr.Dropdown(
-                choices=["Tahmin edilen sınıf"] + tr,
-                value="Tahmin edilen sınıf",
-                label="Grad-CAM hedef duygusu",
-            )
-        with gr.Row():
-            face = gr.Image(label="Modele giren yüz (48x48 gri, büyütülmüş)", height=260)
-            heat = gr.Image(label=f"{cam_label}: modelin baktığı bölge", height=260)
-        table = gr.Dataframe(headers=headers, label="Tüm yüzler için ayrıntı", wrap=True)
 
-        outs = [annotated, probs, face, heat, verdict, table, faces_state, face_sel]
-        inps = [inp, url, thr, detector_choice, align_cb, cls_sel]
-        btn.click(predict, inps, outs)
-        url.submit(predict, inps, outs)
-        face_sel.change(update_inspect, [faces_state, face_sel, cls_sel], [probs, face, heat])
-        cls_sel.change(update_inspect, [faces_state, face_sel, cls_sel], [probs, face, heat])
+        with gr.Tabs():
+            with gr.Tab("🖼️ Görsel / Fotoğraf"):
+                with gr.Row():
+                    with gr.Column(scale=1):
+                        inp = gr.Image(
+                            type="pil",
+                            label="Görsel yükle, sürükle-bırak, yapıştır veya kameradan çek",
+                            sources=["upload", "clipboard", "webcam"],
+                        )
+                        url = gr.Textbox(label="…ya da internetten görsel bağlantısı (URL)", placeholder="https://.../yuz.jpg")
+                        with gr.Row():
+                            detector_choice = gr.Radio(
+                                ["YuNet (Önerilen)", "Haar Cascade"],
+                                value="YuNet (Önerilen)",
+                                label="Yüz tespit modeli",
+                            )
+                            align_cb = gr.Checkbox(value=True, label="Göz hizalama (YuNet landmark)")
+                        thr = gr.Slider(0.3, 0.9, 0.5, step=0.05, label="Kararsızlık uyarı eşiği")
+                        btn = gr.Button("Duyguyu tanı", variant="primary")
+                    with gr.Column(scale=1):
+                        verdict = gr.Markdown()
+                        annotated = gr.Image(label="Bulunan yüzler ve tahminler")
+                        probs = gr.Label(num_top_classes=7, label="Seçili yüz için duygu olasılıkları")
+                with gr.Row():
+                    face_sel = gr.Dropdown(choices=[], value=None, label="İncelenen yüz")
+                    cls_sel = gr.Dropdown(
+                        choices=["Tahmin edilen sınıf"] + tr,
+                        value="Tahmin edilen sınıf",
+                        label="Grad-CAM hedef duygusu",
+                    )
+                with gr.Row():
+                    face = gr.Image(label="Modele giren yüz (48x48 gri, büyütülmüş)", height=260)
+                    heat = gr.Image(label=f"{cam_label}: modelin baktığı bölge", height=260)
+                table = gr.Dataframe(headers=headers, label="Tüm yüzler için ayrıntı", wrap=True)
+
+                outs = [annotated, probs, face, heat, verdict, table, faces_state, face_sel]
+                inps = [inp, url, thr, detector_choice, align_cb, cls_sel]
+                btn.click(predict, inps, outs)
+                url.submit(predict, inps, outs)
+                face_sel.change(update_inspect, [faces_state, face_sel, cls_sel], [probs, face, heat])
+                cls_sel.change(update_inspect, [faces_state, face_sel, cls_sel], [probs, face, heat])
+
+            with gr.Tab("🎬 Video Analizi"):
+                with gr.Row():
+                    with gr.Column(scale=1):
+                        v_inp = gr.Video(sources=["upload", "webcam"], label="Video yükle veya kameradan kaydet")
+                        v_fps = gr.Slider(0.5, 5.0, value=1.0, step=0.5, label="Örnekleme (kare/saniye)")
+                        v_max = gr.Slider(20, 240, value=90, step=10, label="En fazla analiz edilecek kare")
+                        v_det = gr.Radio(
+                            ["YuNet (Önerilen)", "Haar Cascade"],
+                            value="YuNet (Önerilen)",
+                            label="Yüz tespit modeli",
+                        )
+                        v_align = gr.Checkbox(value=True, label="Göz hizalama (YuNet landmark)")
+                        v_btn = gr.Button("Videoyu analiz et", variant="primary")
+                    with gr.Column(scale=2):
+                        v_summary = gr.Markdown()
+                        v_plot = gr.Plot(label="Duygu zaman çizelgesi")
+                        v_gallery = gr.Gallery(label="Öne çıkan duygu kareleri", columns=4, height="auto")
+                        v_table = gr.Dataframe(
+                            headers=["Duygu", "Baskın Kare", "Baskın %", "Ort. Olasılık %"],
+                            label="Duygu dağılım özeti",
+                            wrap=True,
+                        )
+                v_btn.click(
+                    analyze_video_ui,
+                    [v_inp, v_fps, v_max, v_det, v_align],
+                    [v_summary, v_plot, v_gallery, v_table],
+                )
+
+            with gr.Tab("📹 Canlı Kamera (Akış)"):
+                with gr.Row():
+                    with gr.Column(scale=1):
+                        live_cam = gr.Image(sources=["webcam"], streaming=True, type="pil", label="Canlı web kamerası")
+                        live_det = gr.Radio(
+                            ["YuNet (Önerilen)", "Haar Cascade"],
+                            value="YuNet (Önerilen)",
+                            label="Yüz tespit modeli",
+                        )
+                        live_align = gr.Checkbox(value=True, label="Göz hizalama")
+                        live_fast = gr.Checkbox(value=True, label="Hızlı mod (TTA kapalı — CPU için önerilir)")
+                        live_clear = gr.Button("Geçmişi temizle")
+                    with gr.Column(scale=1):
+                        live_out = gr.Image(label="Canlı analiz")
+                        live_probs = gr.Label(num_top_classes=7, label="Anlık duygu olasılıkları")
+                        live_plot = gr.Plot(label="Son 30 saniye duygu grafiği")
+                live_cam.stream(
+                    stream_frame,
+                    [live_cam, live_det, live_align, live_fast, live_state],
+                    [live_out, live_probs, live_plot, live_state],
+                    stream_every=0.5,
+                    show_progress="hidden",
+                )
+                live_clear.click(clear_live, None, [live_state, live_plot, live_probs])
+
     return demo
 
 
