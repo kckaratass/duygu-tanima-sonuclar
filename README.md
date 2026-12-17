@@ -12,6 +12,9 @@
 ![Accuracy](https://img.shields.io/badge/Test%20Accuracy-70.79%25-brightgreen)
 ![Macro F1](https://img.shields.io/badge/Macro--F1-0.6761-blue)
 ![ROC AUC](https://img.shields.io/badge/ROC--AUC-0.9149-blueviolet)
+![YuNet](https://img.shields.io/badge/Face%20Detection-OpenCV%20YuNet-009688)
+![Grad-CAM](https://img.shields.io/badge/Explainability-Ensemble%20Grad--CAM-E65100)
+![Modes](https://img.shields.io/badge/UI-Image%20%7C%20Video%20%7C%20Live-673AB7)
 
 </div>
 
@@ -19,11 +22,12 @@
 
 ## Proje Özeti
 
-Bu proje, **FER2013** veri kümesi üzerinde önceden eğitilmiş hiçbir ağırlık (pretrained weights) kullanılmadan **sıfırdan** eğitilmiş artık bağlantılı evrişimli sinir ağlarını (`KendiCNN` / `KendiCNN v2`), sade bir temel modelle (`BaselineCNN`) yapılan **istatistiksel kıyaslama raporlarını** ve modelin kararlarını **Grad-CAM** ısı haritasıyla açıklayan etkileşimli **Gradio** web arayüzünü içerir.
+Bu proje, **FER2013** veri kümesi üzerinde önceden eğitilmiş hiçbir ağırlık (pretrained weights) kullanılmadan **sıfırdan** eğitilmiş artık bağlantılı evrişimli sinir ağlarını (`KendiCNN` / `KendiCNN v2`), sade bir temel modelle (`BaselineCNN`) yapılan **istatistiksel kıyaslama raporlarını** ve görsel, video ile canlı kamera destekli etkileşimli **Gradio** web arayüzünü içerir.
 
 - **Ana model (`kendi_cnn_v2`):** Farklı rastgele tohumlarla (seed) eğitilmiş **3 modelden oluşan topluluk (Ensemble)** + **yatay çevirme TTA (Test-Time Augmentation)** ile `7.178` test görselinde **%70,79** doğruluk ve **0,9149** makro ROC-AUC elde eder.
 - **İstatistiksel doğrulama:** `evaluate.py` betiği; 1000 örneklemli bootstrap %95 güven aralıkları, sınıf bazlı özgüllük (specificity), **McNemar testi** ve 5-katlı çapraz doğrulama üzerinden **eşleştirilmiş t-testi** üretir.
-- **Canlı çıkarım & açıklanabilirlik:** `app.py` üzerinden yüklenen görsel, URL veya web kamerası görüntüsündeki yüzler OpenCV Haar Cascade ile tespit edilir ve modelin yüzün hangi bölgesine (göz, kaş, ağız vb.) bakarak karar verdiği Grad-CAM ile görselleştirilir.
+- **Gelişmiş yüz tespiti & açıklanabilirlik:** **OpenCV YuNet** (yedek: Haar Cascade) ile yüzler ve 5 yüz işareti tespit edilir, göz koordinatlarına göre yüz hizalaması uygulanır ve 3 üyenin tamamından hesaplanan gerçek **Ensemble Grad-CAM** ısı haritasıyla modelin odaklandığı bölge gösterilir.
+- **3 sekmeli çok modlu arayüz (`app.py`):** Tek/çoklu fotoğraf analizi, yüklenen videolardan **duygu zaman çizelgesi** çıkarımı ve **canlı web kamerası akışı**.
 
 ---
 
@@ -31,11 +35,12 @@ Bu proje, **FER2013** veri kümesi üzerinde önceden eğitilmiş hiçbir ağır
 
 ```mermaid
 flowchart LR
-    A["Görsel / Pano / Webcam / URL"] --> B["OpenCV Haar Cascade Yüz Tespiti (en fazla 8 yüz)"]
-    B --> C["%12 Pay ile Kare Kırpma + 48×48 Gri Tonlama + Normalizasyon"]
-    C --> D["KendiCNN v2 (3'lü Ensemble + Yatay Çevirme TTA)"]
-    D --> E["7 Duygu Olasılığı + Güven Eşiği Kontrolü"]
-    D --> F["Grad-CAM Isı Haritası (En Büyük Yüz)"]
+    A["Görsel / URL / Video / Canlı Kamera"] --> B["OpenCV YuNet veya Haar Cascade Yüz Tespiti"]
+    B --> C["Göz Noktalarına Göre Hizalama + 48×48 Gri Kırpma"]
+    C --> D["KendiCNN v2 (3'lü Ensemble + Opsiyonel TTA)"]
+    D --> E["Görsel: 7 Olasılık + Ensemble Grad-CAM"]
+    D --> F["Video: Duygu Zaman Çizelgesi + Öne Çıkan Kareler"]
+    D --> G["Canlı Akış: Anlık Tahmin + Son 30 sn Grafiği"]
 ```
 
 ---
@@ -155,13 +160,24 @@ Ayrıntılı raporlar [`outputs/kendi_cnn_v2/rapor/rapor.md`](outputs/kendi_cnn_
 
 ---
 
-## Gradio Web Arayüzü & Grad-CAM Özellikleri
+## Gradio Web Arayüzü & Açıklanabilirlik Özellikleri
 
-[`app.py`](app.py) şu yetenekleri sunar:
-- **Çoklu girdi:** Dosya yükleme, sürükle-bırak, panodan yapıştırma, web kamerası veya internet görsel bağlantısı (URL, `data:image/...` ve HTML sayfalardan `og:image` ayıklama desteği).
-- **Otomatik yüz bulma:** OpenCV `haarcascade_frontalface_default.xml` ile görüntüdeki en büyük 8 yüzü algılar (Windows'ta Türkçe karakter içeren klasör yolları için otomatik ASCII geçici dizin kopyalaması içerir).
-- **Grad-CAM görselleştirmesi:** En büyük yüz için son evrişim bloğu aktivasyonlarından (`6×6` özellik haritası) ısı haritası üretir ve modelin odaklandığı yüz bölgesini gösterir.
-- **Kararsızlık uyarısı:** Arayüzdeki eşik kaydırıcısı (`0.30 – 0.90`, varsayılan `0.50`) altındaki tahminlerde kullanıcıyı uyarır.
+<p align="center">
+  <img src="assets/ui_preview.png" alt="Gradio 3 Sekmeli Arayüz Önizlemesi" width="95%">
+</p>
+
+[`app.py`](app.py) üç sekmeden oluşan etkileşimli bir arayüz sunar:
+
+- **🖼️ Görsel / Fotoğraf:**
+  - Dosya yükleme, sürükle-bırak, panodan yapıştırma, web kamerası veya URL (`data:image/...` ve HTML sayfalardan `og:image` ayıklama) desteği.
+  - **OpenCV YuNet** (5 yüz işaretiyle) veya **Haar Cascade** yüz tespiti (en fazla 8 yüz) ve göz eğimine göre otomatik **yüz hizalama** (`2° < |eğim| ≤ 35°`).
+  - **Etkileşimli Ensemble Grad-CAM:** Topluluktaki 3 üyenin son evrişim bloklarından hesaplanan ortalama ısı haritası; kullanıcı açılır menüden incelediği yüzü ve hedef duyguyu anlık değiştirebilir.
+  - Seçilebilir kararsızlık uyarı eşiği (`0.30 – 0.90`, varsayılan `0.50`).
+- **🎬 Video Analizi:**
+  - Yüklenen veya kameradan kaydedilen videoyu ayarlanabilir örnekleme hızında (`0.5 – 5.0 kare/sn`) tarar.
+  - Tüm video boyunca 7 duygunun olasılık değişimini gösteren **duygu zaman çizelgesi + baskın duygu şeridi**, dağılım tablosu ve her duygu için en yüksek güvenli karelerden oluşan galeri üretir.
+- **📹 Canlı Kamera (Akış):**
+  - Web kamerasından gerçek zamanlı kare akışı (`stream_every=0.5`), CPU için opsiyonel hızlı mod (TTA kapalı) ve son 30 saniyelik canlı duygu grafiği.
 
 ---
 
@@ -228,12 +244,18 @@ python evaluate.py --out outputs --arch kendi_cnn_v2 --compare baseline
 
 ```text
 duygu_tanima_sonuclar/
-├── app.py                              # Gradio web arayüzü + Haar Cascade + Grad-CAM
+├── app.py                              # 3 sekmeli Gradio web arayüzü (Görsel, Video, Canlı Akış)
 ├── evaluate.py                         # Metrik, bootstrap GA, McNemar, t-test ve grafik üreteci
 ├── requirements.txt                    # Python bağımlılıkları
+├── assets/
+│   ├── face_detection_yunet_2023mar.onnx  # OpenCV YuNet yüz ve landmark tespit modeli
+│   └── ui_preview.png                  # Gradio arayüz önizleme ekran görüntüsü
 ├── src/
 │   ├── data.py                         # FER2013 veri yükleme, artırma ve Türkçe sınıf adları
-│   └── model.py                        # KendiCNN, BaselineCNN, ResBlock ve Ensemble sınıfları
+│   ├── explain.py                      # Ensemble Grad-CAM ve ısı haritası bindirme yardımcıları
+│   ├── face.py                         # YuNet / Haar Cascade yüz tespiti ve göz hizalama
+│   ├── model.py                        # KendiCNN, BaselineCNN, ResBlock ve Ensemble sınıfları
+│   └── video.py                        # Video duygu zaman çizelgesi analizi ve canlı akış grafikleri
 └── outputs/
     ├── baseline/                       # Sade CNN ağırlıkları, CV geçmişi ve raporları
     │   ├── model.pt
