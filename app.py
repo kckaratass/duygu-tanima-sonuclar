@@ -52,6 +52,105 @@ BROWSER_HEADERS = {
     "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
 }
 
+THEME = gr.themes.Soft(
+    primary_hue=gr.themes.colors.indigo,
+    secondary_hue=gr.themes.colors.slate,
+    neutral_hue=gr.themes.colors.slate,
+    radius_size=gr.themes.sizes.radius_lg,
+    font=[gr.themes.GoogleFont("Inter"), "ui-sans-serif", "system-ui", "sans-serif"],
+)
+
+CUSTOM_CSS = """
+.gradio-container {
+    max-width: 1240px !important;
+    margin: 0 auto !important;
+    padding: 20px 24px 36px !important;
+}
+.hero-card {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.10) 0%, rgba(14, 165, 233, 0.08) 100%);
+    background-color: var(--background-fill-secondary);
+    border: 1px solid var(--border-color-primary);
+    border-radius: 18px;
+    padding: 22px 26px;
+    margin-bottom: 16px;
+}
+.hero-pill {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(99, 102, 241, 0.12);
+    color: #4338ca;
+    border: 1px solid rgba(99, 102, 241, 0.28);
+    margin-bottom: 10px;
+}
+.dark .hero-pill, body.dark .hero-pill {
+    color: #a5b4fc;
+    background: rgba(99, 102, 241, 0.20);
+    border-color: rgba(165, 180, 252, 0.30);
+}
+.hero-title {
+    margin: 0 0 6px 0;
+    font-size: 28px;
+    font-weight: 750;
+    line-height: 1.2;
+    color: var(--body-text-color);
+}
+.hero-sub {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--body-text-color-subdued);
+}
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+@media (max-width: 760px) {
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.kpi-card {
+    background: var(--background-fill-primary);
+    border: 1px solid var(--border-color-primary);
+    border-radius: 12px;
+    padding: 12px 14px;
+}
+.kpi-val {
+    font-size: 20px;
+    font-weight: 700;
+    color: #4338ca;
+    line-height: 1.2;
+}
+.dark .kpi-val, body.dark .kpi-val {
+    color: #a5b4fc;
+}
+.kpi-lbl {
+    font-size: 12px;
+    color: var(--body-text-color-subdued);
+    margin-top: 3px;
+}
+.section-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--body-text-color);
+    margin: 2px 0 6px 0;
+}
+.app-footer {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-color-primary);
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--body-text-color-subdued);
+}
+"""
+
 
 def load_model(ckpt_path):
     ck = torch.load(ckpt_path, map_location="cpu", weights_only=False)
@@ -138,14 +237,45 @@ def build_ui(ckpt_path):
     cam = GradCAM(model)
     classes = ck["classes"]
     tr = [TR_NAMES.get(c, c) for c in classes]
-    info = ""
+    mt = None
     mp = Path(ckpt_path).parent / "rapor" / "metrics.json"
     if mp.exists():
         mt = json.load(open(mp, encoding="utf-8"))["test"]
-        info = (
-            f"**FER2013 test kümesi (7.178 görsel) başarımı** · Doğruluk: {mt['accuracy']:.3f} · "
-            f"Makro-F1: {mt['f1_macro']:.3f} · MCC: {mt['mcc']:.3f} · ROC-AUC: {mt['roc_auc_ovr_macro']:.3f}"
-        )
+    n_members = len(ck.get("state_dicts") or [0])
+    ens_txt = f"{n_members}× Ensemble" if n_members > 1 else "Tek Model"
+    tta_txt = " + TTA" if ck.get("tta") else ""
+    acc_str = f"%{mt['accuracy'] * 100:.2f}" if mt else "—"
+    f1_str = f"{mt['f1_macro']:.3f}" if mt else "—"
+    auc_str = f"{mt['roc_auc_ovr_macro']:.3f}" if mt else "—"
+    hero_html = f"""
+    <div class="hero-card">
+      <div class="hero-pill">FER2013 · Sıfırdan Eğitim · OpenCV YuNet · Ensemble Grad-CAM</div>
+      <h1 class="hero-title">Yüz İfadesinden Duygu Tanıma</h1>
+      <p class="hero-sub">
+        Önceden eğitilmiş ağırlık kullanmadan sıfırdan eğitilmiş artık bağlantılı CNN
+        (<b>{ck['n_params']:,}</b> parametre/model · <b>{ens_txt}{tta_txt}</b>).
+        Sınıflar: {', '.join(tr)}
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-val">{acc_str}</div>
+          <div class="kpi-lbl">Test Doğruluğu (7.178 görsel)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">{f1_str}</div>
+          <div class="kpi-lbl">Makro-F1 Skoru</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">{auc_str}</div>
+          <div class="kpi-lbl">Makro ROC-AUC</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">{ens_txt}{tta_txt}</div>
+          <div class="kpi-lbl">Çıkarım Yapısı</div>
+        </div>
+      </div>
+    </div>
+    """
     try:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", 20)
     except OSError:
@@ -336,47 +466,53 @@ def build_ui(ckpt_path):
     with gr.Blocks(title="Yüz İfadesinden Duygu Tanıma") as demo:
         faces_state = gr.State([])
         live_state = gr.State([])
-        gr.Markdown(
-            "# Yüz İfadesinden Duygu Tanıma\n"
-            f"Sıfırdan yazılmış artık bağlantılı CNN ({ck['n_params']:,} parametre"
-            f"{', ' + str(len(ck.get('state_dicts', [0]))) + ' modellik topluluk' if len(ck.get('state_dicts', [0])) > 1 else ''}), FER2013 ile eğitildi. "
-            f"Sınıflar: {', '.join(tr)}\n\n{info}"
-        )
+        gr.HTML(hero_html)
 
         with gr.Tabs():
             with gr.Tab("🖼️ Görsel / Fotoğraf"):
                 with gr.Row():
-                    with gr.Column(scale=1):
+                    with gr.Column(scale=5):
                         inp = gr.Image(
                             type="pil",
+                            height=270,
                             label="Görsel yükle, sürükle-bırak, yapıştır veya kameradan çek",
                             sources=["upload", "clipboard", "webcam"],
                         )
-                        url = gr.Textbox(label="…ya da internetten görsel bağlantısı (URL)", placeholder="https://.../yuz.jpg")
-                        with gr.Row():
+                        url = gr.Textbox(
+                            label="…ya da internetten görsel bağlantısı (URL)",
+                            placeholder="https://.../yuz.jpg",
+                        )
+                        btn = gr.Button("✨ Duyguyu Tanı", variant="primary", size="lg")
+                        with gr.Accordion("⚙️ Analiz Ayarları", open=False):
                             detector_choice = gr.Radio(
                                 ["YuNet (Önerilen)", "Haar Cascade"],
                                 value="YuNet (Önerilen)",
                                 label="Yüz tespit modeli",
                             )
                             align_cb = gr.Checkbox(value=True, label="Göz hizalama (YuNet landmark)")
-                        thr = gr.Slider(0.3, 0.9, 0.5, step=0.05, label="Kararsızlık uyarı eşiği")
-                        btn = gr.Button("Duyguyu tanı", variant="primary")
-                    with gr.Column(scale=1):
-                        verdict = gr.Markdown()
-                        annotated = gr.Image(label="Bulunan yüzler ve tahminler")
+                            thr = gr.Slider(0.3, 0.9, 0.5, step=0.05, label="Kararsızlık uyarı eşiği")
+                    with gr.Column(scale=7):
+                        verdict = gr.Markdown(
+                            "_Analiz için soldan bir görsel yükleyin veya bağlantı girip **✨ Duyguyu Tanı** butonuna tıklayın._"
+                        )
+                        annotated = gr.Image(height=290, label="Bulunan yüzler ve tahminler")
                         probs = gr.Label(num_top_classes=7, label="Seçili yüz için duygu olasılıkları")
-                with gr.Row():
-                    face_sel = gr.Dropdown(choices=[], value=None, label="İncelenen yüz")
-                    cls_sel = gr.Dropdown(
-                        choices=["Tahmin edilen sınıf"] + tr,
-                        value="Tahmin edilen sınıf",
-                        label="Grad-CAM hedef duygusu",
-                    )
-                with gr.Row():
-                    face = gr.Image(label="Modele giren yüz (48x48 gri, büyütülmüş)", height=260)
-                    heat = gr.Image(label=f"{cam_label}: modelin baktığı bölge", height=260)
-                table = gr.Dataframe(headers=headers, label="Tüm yüzler için ayrıntı", wrap=True)
+
+                with gr.Group():
+                    gr.HTML('<div class="section-title" style="padding: 8px 12px 0;">🔍 Açıklanabilirlik — Ensemble Grad-CAM İncelemesi</div>')
+                    with gr.Row():
+                        face_sel = gr.Dropdown(choices=[], value=None, label="İncelenen yüz")
+                        cls_sel = gr.Dropdown(
+                            choices=["Tahmin edilen sınıf"] + tr,
+                            value="Tahmin edilen sınıf",
+                            label="Grad-CAM hedef duygusu",
+                        )
+                    with gr.Row():
+                        face = gr.Image(label="Modele giren yüz (48x48 gri, büyütülmüş)", height=240)
+                        heat = gr.Image(label=f"{cam_label}: modelin baktığı bölge", height=240)
+
+                with gr.Accordion("📊 Tüm Yüzler İçin Ayrıntılı Tablo", open=False):
+                    table = gr.Dataframe(headers=headers, label="Tüm yüzler için ayrıntı", wrap=True)
 
                 outs = [annotated, probs, face, heat, verdict, table, faces_state, face_sel]
                 inps = [inp, url, thr, detector_choice, align_cb, cls_sel]
@@ -387,19 +523,26 @@ def build_ui(ckpt_path):
 
             with gr.Tab("🎬 Video Analizi"):
                 with gr.Row():
-                    with gr.Column(scale=1):
-                        v_inp = gr.Video(sources=["upload", "webcam"], label="Video yükle veya kameradan kaydet")
-                        v_fps = gr.Slider(0.5, 5.0, value=1.0, step=0.5, label="Örnekleme (kare/saniye)")
-                        v_max = gr.Slider(20, 240, value=90, step=10, label="En fazla analiz edilecek kare")
-                        v_det = gr.Radio(
-                            ["YuNet (Önerilen)", "Haar Cascade"],
-                            value="YuNet (Önerilen)",
-                            label="Yüz tespit modeli",
+                    with gr.Column(scale=4):
+                        v_inp = gr.Video(
+                            sources=["upload", "webcam"],
+                            height=260,
+                            label="Video yükle veya kameradan kaydet",
                         )
-                        v_align = gr.Checkbox(value=True, label="Göz hizalama (YuNet landmark)")
-                        v_btn = gr.Button("Videoyu analiz et", variant="primary")
-                    with gr.Column(scale=2):
-                        v_summary = gr.Markdown()
+                        v_btn = gr.Button("🎬 Videoyu Analiz Et", variant="primary", size="lg")
+                        with gr.Accordion("⚙️ Video Ayarları", open=False):
+                            v_fps = gr.Slider(0.5, 5.0, value=1.0, step=0.5, label="Örnekleme (kare/saniye)")
+                            v_max = gr.Slider(20, 240, value=90, step=10, label="En fazla analiz edilecek kare")
+                            v_det = gr.Radio(
+                                ["YuNet (Önerilen)", "Haar Cascade"],
+                                value="YuNet (Önerilen)",
+                                label="Yüz tespit modeli",
+                            )
+                            v_align = gr.Checkbox(value=True, label="Göz hizalama (YuNet landmark)")
+                    with gr.Column(scale=8):
+                        v_summary = gr.Markdown(
+                            "_Bir video yükleyip **🎬 Videoyu Analiz Et** butonuna tıklayarak zaman çizelgesi oluşturun._"
+                        )
                         v_plot = gr.Plot(label="Duygu zaman çizelgesi")
                         v_gallery = gr.Gallery(label="Öne çıkan duygu kareleri", columns=4, height="auto")
                         v_table = gr.Dataframe(
@@ -415,17 +558,18 @@ def build_ui(ckpt_path):
 
             with gr.Tab("📹 Canlı Kamera (Akış)"):
                 with gr.Row():
-                    with gr.Column(scale=1):
+                    with gr.Column(scale=5):
                         live_cam = gr.Image(sources=["webcam"], streaming=True, type="pil", label="Canlı web kamerası")
-                        live_det = gr.Radio(
-                            ["YuNet (Önerilen)", "Haar Cascade"],
-                            value="YuNet (Önerilen)",
-                            label="Yüz tespit modeli",
-                        )
-                        live_align = gr.Checkbox(value=True, label="Göz hizalama")
-                        live_fast = gr.Checkbox(value=True, label="Hızlı mod (TTA kapalı — CPU için önerilir)")
-                        live_clear = gr.Button("Geçmişi temizle")
-                    with gr.Column(scale=1):
+                        with gr.Accordion("⚙️ Akış Ayarları", open=False):
+                            live_det = gr.Radio(
+                                ["YuNet (Önerilen)", "Haar Cascade"],
+                                value="YuNet (Önerilen)",
+                                label="Yüz tespit modeli",
+                            )
+                            live_align = gr.Checkbox(value=True, label="Göz hizalama")
+                            live_fast = gr.Checkbox(value=True, label="Hızlı mod (TTA kapalı — CPU için önerilir)")
+                        live_clear = gr.Button("🗑️ Geçmişi Temizle", variant="secondary")
+                    with gr.Column(scale=7):
                         live_out = gr.Image(label="Canlı analiz")
                         live_probs = gr.Label(num_top_classes=7, label="Anlık duygu olasılıkları")
                         live_plot = gr.Plot(label="Son 30 saniye duygu grafiği")
@@ -438,6 +582,11 @@ def build_ui(ckpt_path):
                 )
                 live_clear.click(clear_live, None, [live_state, live_plot, live_probs])
 
+        gr.HTML(
+            '<div class="app-footer">FER2013 Duygu Tanıma · Sıfırdan Artık Bağlantılı CNN · '
+            'OpenCV YuNet + Ensemble Grad-CAM</div>'
+        )
+
     return demo
 
 
@@ -447,4 +596,10 @@ if __name__ == "__main__":
     ap.add_argument("--model", default=str(v2 if v2.exists() else ROOT / "outputs" / "kendi_cnn" / "model.pt"))
     ap.add_argument("--share", action="store_true", help="geçici herkese açık bağlantı oluşturur")
     a = ap.parse_args()
-    build_ui(a.model).launch(share=a.share, inbrowser=True, show_error=True)
+    build_ui(a.model).launch(
+        share=a.share,
+        inbrowser=True,
+        show_error=True,
+        theme=THEME,
+        css=CUSTOM_CSS,
+    )
