@@ -53,322 +53,265 @@ BROWSER_HEADERS = {
 }
 
 THEME = gr.themes.Base(
-    primary_hue=gr.themes.colors.indigo,
-    secondary_hue=gr.themes.colors.slate,
-    neutral_hue=gr.themes.colors.slate,
-    font=[gr.themes.GoogleFont("Plus Jakarta Sans"), gr.themes.GoogleFont("Inter"), "ui-sans-serif", "system-ui", "sans-serif"],
-    font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "ui-monospace", "monospace"],
+    primary_hue=gr.themes.colors.zinc,
+    neutral_hue=gr.themes.colors.zinc,
+    font=[gr.themes.GoogleFont("IBM Plex Sans"), "ui-sans-serif", "system-ui", "sans-serif"],
+    font_mono=[gr.themes.GoogleFont("IBM Plex Mono"), "ui-monospace", "monospace"],
 ).set(
-    body_background_fill="#f8fafc",
-    body_background_fill_dark="#090b10",
+    body_background_fill="#f6f6f4",
+    body_background_fill_dark="#f6f6f4",
+    body_text_color="#18181b",
+    body_text_color_dark="#18181b",
+    body_text_color_subdued="#71717a",
+    body_text_color_subdued_dark="#71717a",
     block_background_fill="#ffffff",
-    block_background_fill_dark="#111520",
+    block_background_fill_dark="#ffffff",
     block_label_background_fill="transparent",
     block_label_background_fill_dark="transparent",
     block_label_border_width="0px",
     block_label_shadow="none",
+    block_label_text_color="#52525b",
+    block_label_text_color_dark="#52525b",
     block_border_width="1px",
-    block_border_color="#e2e8f0",
-    block_border_color_dark="rgba(255, 255, 255, 0.08)",
+    block_border_color="#e4e4e7",
+    block_border_color_dark="#e4e4e7",
+    block_radius="10px",
+    block_shadow="0 1px 2px rgba(0, 0, 0, 0.03)",
+    block_shadow_dark="0 1px 2px rgba(0, 0, 0, 0.03)",
+    input_background_fill="#ffffff",
+    input_background_fill_dark="#ffffff",
+    input_border_color="#d4d4d8",
+    input_border_color_dark="#d4d4d8",
+    input_radius="8px",
+    background_fill_primary="#ffffff",
+    background_fill_primary_dark="#ffffff",
+    background_fill_secondary="#f4f4f2",
+    background_fill_secondary_dark="#f4f4f2",
+    border_color_primary="#e4e4e7",
+    border_color_primary_dark="#e4e4e7",
+    button_primary_background_fill="#18181b",
+    button_primary_background_fill_dark="#18181b",
+    button_primary_background_fill_hover="#27272a",
+    button_primary_background_fill_hover_dark="#27272a",
+    button_primary_text_color="#ffffff",
+    button_primary_text_color_dark="#ffffff",
+    button_secondary_background_fill="#ffffff",
+    button_secondary_background_fill_dark="#ffffff",
+    button_secondary_border_color="#d4d4d8",
+    button_secondary_border_color_dark="#d4d4d8",
+    button_secondary_text_color="#18181b",
+    button_secondary_text_color_dark="#18181b",
 )
 
+LIGHT_HEAD = '<script>document.documentElement.classList.remove("dark");document.body&&document.body.classList.remove("dark");</script>'
+
 CUSTOM_CSS = """
+:root, body, .gradio-container {
+    color-scheme: light !important;
+}
+body, body.dark, .gradio-container, .dark .gradio-container {
+    background: #f6f6f4 !important;
+    color: #18181b !important;
+}
 .gradio-container {
-    max-width: 1240px !important;
+    max-width: 1200px !important;
     margin: 0 auto !important;
-    padding: 24px 24px 40px !important;
+    padding: 28px 24px 44px !important;
 }
 footer { display: none !important; }
 
-/* Ambient Studio Hero */
-.hero {
-    position: relative;
-    overflow: hidden;
+/* Editorial Masthead (flat on canvas, no box) */
+.masthead {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-end;
     gap: 28px;
     flex-wrap: wrap;
-    padding: 24px 28px;
+    padding: 4px 0 20px 0;
     margin-bottom: 18px;
-    border-radius: 20px;
-    background:
-        radial-gradient(620px circle at 8% -25%, rgba(99, 102, 241, 0.14), transparent 60%),
-        radial-gradient(520px circle at 96% 125%, rgba(14, 165, 233, 0.11), transparent 55%),
-        #ffffff;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.03);
+    border-bottom: 1px solid #e4e4e7;
 }
-.dark .hero, body.dark .hero {
-    background:
-        radial-gradient(620px circle at 8% -25%, rgba(99, 102, 241, 0.22), transparent 60%),
-        radial-gradient(520px circle at 96% 125%, rgba(14, 165, 233, 0.14), transparent 55%),
-        #111520;
-    border-color: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-}
-.hero-left { flex: 1 1 460px; min-width: 280px; }
-.hero-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.hero-icon {
-    width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
-    color: #ffffff;
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
-}
-.hero-status {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 5px 12px; border-radius: 999px;
-    font-size: 12px; font-weight: 600; letter-spacing: 0.01em;
-    background: rgba(99, 102, 241, 0.08);
-    color: #4338ca;
-    border: 1px solid rgba(99, 102, 241, 0.20);
-}
-.dark .hero-status, body.dark .hero-status {
-    background: rgba(99, 102, 241, 0.14);
-    color: #c7d2fe;
-    border-color: rgba(165, 180, 252, 0.22);
-}
-.hero-dot {
-    width: 7px; height: 7px; border-radius: 50%;
-    background: #10b981;
-    box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
-}
-.hero-title {
-    margin: 0 0 6px 0;
-    font-size: 27px; font-weight: 750; letter-spacing: -0.03em; line-height: 1.18;
-    color: var(--body-text-color);
-}
-.hero-sub {
-    margin: 0 0 12px 0;
-    font-size: 13.5px; line-height: 1.5;
-    color: var(--body-text-color-subdued);
-}
-.hero-legend { display: flex; flex-wrap: wrap; gap: 10px 14px; }
-.legend-item {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-size: 12px; font-weight: 500;
-    color: var(--body-text-color-subdued);
-}
-.legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-
-.hero-kpis {
-    flex: 0 1 360px;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(140px, 1fr));
-    gap: 10px;
-    width: 100%;
-}
-.kpi-card {
-    padding: 12px 15px;
-    border-radius: 13px;
-    background: rgba(248, 250, 252, 0.85);
-    border: 1px solid #e2e8f0;
-}
-.dark .kpi-card, body.dark .kpi-card {
-    background: rgba(9, 11, 16, 0.65);
-    border-color: rgba(255, 255, 255, 0.08);
-}
-.kpi-lbl {
-    font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em;
+.masthead-left { flex: 1 1 520px; min-width: 280px; }
+.masthead-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--body-text-color-subdued);
-    margin-bottom: 4px;
+    color: #71717a;
+    margin-bottom: 6px;
 }
-.kpi-val {
-    font-size: 21px; font-weight: 700; letter-spacing: -0.02em;
+.masthead-title {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: #18181b;
+}
+.masthead-sub {
+    margin: 0 0 10px 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #52525b;
+}
+.masthead-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.legend-item {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; color: #71717a;
+}
+.legend-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+.masthead-stats {
+    display: flex;
+    align-items: flex-end;
+    gap: 22px;
+    flex-shrink: 0;
+}
+.stat-item {
+    padding-left: 22px;
+    border-left: 1px solid #d4d4d8;
+}
+.stat-item:first-child { padding-left: 0; border-left: none; }
+.stat-val {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
-    color: var(--body-text-color);
+    color: #18181b;
     line-height: 1.15;
 }
-.kpi-val.accent { color: #4f46e5; }
-.dark .kpi-val.accent, body.dark .kpi-val.accent { color: #818cf8; }
+.stat-lbl {
+    font-size: 11.5px;
+    color: #71717a;
+    margin-top: 3px;
+}
 
-/* Segmented Pill Tabs */
+/* Classic Underline Tabs */
 .tabs > .tab-nav, [role="tablist"] {
-    display: inline-flex !important;
+    display: flex !important;
     flex-wrap: wrap;
-    gap: 4px !important;
-    padding: 4px !important;
-    border-radius: 12px !important;
-    background: var(--background-fill-secondary) !important;
-    border: 1px solid var(--border-color-primary) !important;
-    border-bottom: 1px solid var(--border-color-primary) !important;
-    margin-bottom: 16px !important;
-    width: fit-content !important;
+    gap: 24px !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid #e4e4e7 !important;
+    margin-bottom: 18px !important;
+    width: 100% !important;
 }
 .tabs > .tab-nav > button, [role="tab"] {
     border: none !important;
-    border-radius: 8px !important;
-    padding: 8px 18px !important;
+    border-bottom: 2px solid transparent !important;
+    border-radius: 0 !important;
+    padding: 9px 2px 10px 2px !important;
+    margin-bottom: -1px !important;
     font-size: 13.5px !important;
     font-weight: 500 !important;
-    color: var(--body-text-color-subdued) !important;
+    color: #71717a !important;
     background: transparent !important;
-    transition: all 0.15s ease !important;
     box-shadow: none !important;
 }
 .tabs > .tab-nav > button::after, [role="tab"]::after { display: none !important; }
+.tabs > .tab-nav > button:hover, [role="tab"]:hover { color: #18181b !important; }
 .tabs > .tab-nav > button.selected, [role="tab"][aria-selected="true"] {
-    background: var(--block-background-fill) !important;
-    color: var(--body-text-color) !important;
+    background: transparent !important;
+    color: #18181b !important;
     font-weight: 600 !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
+    border-bottom: 2px solid #18181b !important;
+    box-shadow: none !important;
 }
 
-/* Cards, Labels & Primary CTA */
+/* Surfaces, Labels & Primary Button */
 .block {
-    border-radius: 14px !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
-}
-.dark .block, body.dark .block {
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
 }
 .block > label > span, .block > .wrap > label > span {
     font-size: 12px !important;
-    font-weight: 600 !important;
-    letter-spacing: 0.015em !important;
-    color: var(--body-text-color-subdued) !important;
+    font-weight: 500 !important;
+    color: #52525b !important;
 }
 button.primary {
-    background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%) !important;
-    border: none !important;
+    background: #18181b !important;
+    border: 1px solid #18181b !important;
     color: #ffffff !important;
-    font-weight: 600 !important;
-    border-radius: 11px !important;
-    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25) !important;
-    transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+    font-weight: 500 !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
 }
-button.primary:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(79, 70, 229, 0.35) !important;
-}
+button.primary:hover { background: #27272a !important; border-color: #27272a !important; }
 
-/* Verdict & Status Cards */
-.verdict-card {
-    padding: 16px 18px;
-    border-radius: 14px;
+/* Flat Verdict Box */
+.verdict-box {
+    padding: 14px 16px;
+    border-radius: 10px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    border: 1px solid #e4e4e7;
+    border-left: 3px solid #d4d4d8;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
-.dark .verdict-card, body.dark .verdict-card {
-    background: #111520;
-    border-color: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
-}
-.verdict-empty {
-    display: flex; align-items: center; gap: 14px;
-}
-.verdict-empty-icon {
-    width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(99, 102, 241, 0.09); color: #4f46e5;
-}
-.dark .verdict-empty-icon, body.dark .verdict-empty-icon {
-    background: rgba(99, 102, 241, 0.16); color: #a5b4fc;
-}
-.verdict-empty-title {
-    font-size: 14px; font-weight: 650; color: var(--body-text-color); margin-bottom: 2px;
-}
-.verdict-empty-sub {
-    font-size: 12.5px; color: var(--body-text-color-subdued); line-height: 1.4;
-}
+.verdict-empty-title { font-size: 13.5px; font-weight: 600; color: #18181b; margin-bottom: 2px; }
+.verdict-empty-sub { font-size: 12.5px; color: #71717a; line-height: 1.45; }
 .verdict-error {
-    border-color: rgba(244, 63, 94, 0.35);
-    background: rgba(244, 63, 94, 0.06);
-    color: #be123c;
-    font-size: 13.5px; font-weight: 500;
-}
-.dark .verdict-error, body.dark .verdict-error {
-    background: rgba(244, 63, 94, 0.10);
-    color: #fda4af;
+    border-left-color: #dc2626;
+    color: #991b1b;
+    font-size: 13px;
+    font-weight: 500;
 }
 .verdict-top {
-    display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px;
 }
-.verdict-emotion {
-    display: inline-flex; align-items: center; gap: 10px;
-    font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--body-text-color);
-}
-.verdict-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+.verdict-emotion { font-size: 18px; font-weight: 600; letter-spacing: -0.015em; color: #18181b; }
 .verdict-conf {
-    font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums;
-    padding: 4px 10px; border-radius: 999px;
-    background: rgba(99, 102, 241, 0.10); color: #4338ca;
-}
-.dark .verdict-conf, body.dark .verdict-conf {
-    background: rgba(99, 102, 241, 0.18); color: #c7d2fe;
+    font-family: var(--font-mono);
+    font-size: 13px; font-weight: 600; color: #18181b;
+    font-variant-numeric: tabular-nums;
 }
 .conf-track {
-    width: 100%; height: 6px; border-radius: 999px; overflow: hidden;
-    background: #e2e8f0; margin-bottom: 12px;
+    width: 100%; height: 4px; border-radius: 999px; overflow: hidden;
+    background: #f4f4f5; margin-bottom: 9px;
 }
-.dark .conf-track, body.dark .conf-track { background: rgba(255, 255, 255, 0.08); }
 .conf-fill { height: 100%; border-radius: 999px; }
-.meta-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.meta-chip {
-    font-size: 11.5px; font-weight: 500; padding: 3px 9px; border-radius: 7px;
-    background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;
-}
-.dark .meta-chip, body.dark .meta-chip {
-    background: rgba(255, 255, 255, 0.04); color: #94a3b8; border-color: rgba(255, 255, 255, 0.08);
+.verdict-meta {
+    font-family: var(--font-mono);
+    font-size: 11.5px; color: #71717a; line-height: 1.5;
 }
 .verdict-warn {
-    margin-top: 10px; padding: 8px 11px; border-radius: 9px; font-size: 12.5px; line-height: 1.45;
-    background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.30); color: #b45309;
-}
-.dark .verdict-warn, body.dark .verdict-warn {
-    background: rgba(245, 158, 11, 0.12); color: #fcd34d;
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid #f4f4f5;
+    font-size: 12px; color: #92400e; line-height: 1.45;
 }
 
 .section-bar {
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
-    padding: 12px 16px 4px 16px;
+    display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    padding: 12px 16px 8px 16px;
+    border-bottom: 1px solid #f4f4f5;
 }
-.section-bar-left {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-size: 14px; font-weight: 650; color: var(--body-text-color);
-}
-.section-bar-sub { font-size: 12px; color: var(--body-text-color-subdued); }
+.section-bar-title { font-size: 13.5px; font-weight: 600; color: #18181b; }
+.section-bar-sub { font-size: 12px; color: #71717a; }
 
 .app-footer {
-    margin-top: 24px;
+    margin-top: 26px;
     padding-top: 14px;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid #e4e4e7;
     display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
-    font-size: 12px;
-    color: var(--body-text-color-subdued);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: #71717a;
 }
-.dark .app-footer, body.dark .app-footer { border-top-color: rgba(255, 255, 255, 0.08); }
 """
-
-_SCAN_ICON = (
-    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>'
-    '<path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>'
-    '<circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/>'
-    '<path d="M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>'
-)
-_HEAT_ICON = (
-    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>'
-)
 
 
 def _render_verdict_empty(title: str, subtitle: str) -> str:
     return (
-        '<div class="verdict-card verdict-empty">'
-        f'<div class="verdict-empty-icon">{_SCAN_ICON}</div>'
-        f'<div><div class="verdict-empty-title">{html.escape(title)}</div>'
-        f'<div class="verdict-empty-sub">{html.escape(subtitle)}</div></div></div>'
+        '<div class="verdict-box">'
+        f'<div class="verdict-empty-title">{html.escape(title)}</div>'
+        f'<div class="verdict-empty-sub">{html.escape(subtitle)}</div></div>'
     )
 
 
 def _render_verdict_error(msg: str) -> str:
-    return f'<div class="verdict-card verdict-error">{html.escape(msg)}</div>'
+    return f'<div class="verdict-box verdict-error">{html.escape(msg)}</div>'
 
 
 def _render_verdict_result(
@@ -386,31 +329,24 @@ def _render_verdict_result(
     pct = max(0.0, min(100.0, conf * 100.0))
     warn_html = ""
     if no_face_warning:
-        warn_html += (
+        warn_html = (
             '<div class="verdict-warn">Görselde yüz bulunamadı; tüm görüntü tek yüz gibi sınıflandırıldı. '
             'Yüzün önden ve net göründüğü bir görsel deneyin.</div>'
         )
     elif conf < threshold:
-        warn_html += (
+        warn_html = (
             '<div class="verdict-warn">Güven değeri seçili eşiğin altında; ifade belirsiz olabilir '
             'veya birden fazla duygu bir arada bulunabilir.</div>'
         )
-    chips = [
-        f"Tespit edilen yüz: {n_faces}",
-        f"Dedektör: {detector}",
-        f"Göz hizalama: {align_txt}",
-        cam_txt,
-    ]
-    chips_html = "".join(f'<span class="meta-chip">{html.escape(c)}</span>' for c in chips)
+    meta = f"Yüz: {n_faces} · {detector} · Göz hizalama: {align_txt} · {cam_txt}"
     return (
-        '<div class="verdict-card">'
+        f'<div class="verdict-box" style="border-left-color:{rgb}">'
         '<div class="verdict-top">'
-        f'<div class="verdict-emotion"><span class="verdict-dot" style="background:{rgb}"></span>'
-        f'En Büyük Yüz: {html.escape(emotion_tr)}</div>'
-        f'<div class="verdict-conf">%{pct:.1f} güven</div>'
+        f'<div class="verdict-emotion">En Büyük Yüz: {html.escape(emotion_tr)}</div>'
+        f'<div class="verdict-conf">%{pct:.1f}</div>'
         '</div>'
         f'<div class="conf-track"><div class="conf-fill" style="width:{pct:.1f}%;background:{rgb}"></div></div>'
-        f'<div class="meta-chips">{chips_html}</div>'
+        f'<div class="verdict-meta">{html.escape(meta)}</div>'
         f'{warn_html}</div>'
     )
 
@@ -418,27 +354,24 @@ def _render_verdict_result(
 def _render_video_summary(res: dict) -> str:
     if res["detected"] == 0:
         return (
-            '<div class="verdict-card">'
-            '<div class="verdict-warn" style="margin-top:0">Videoda yüz tespit edilemedi. '
-            f'Süre: {res["duration"]:.1f}s · Örneklenen kare: {res["sampled"]} · '
-            f'Dedektör: {html.escape(res["used_detector"])}</div></div>'
+            '<div class="verdict-box" style="border-left-color:#d97706">'
+            '<div class="verdict-empty-title">Videoda yüz tespit edilemedi</div>'
+            f'<div class="verdict-meta">Süre: {res["duration"]:.1f}s · Örneklenen kare: {res["sampled"]} · '
+            f'{html.escape(res["used_detector"])}</div></div>'
         )
     pct = res["dominant_ratio"] * 100.0
-    chips = [
-        f"Süre: {res['duration']:.1f}s",
-        f"Örneklenen kare: {res['sampled']}",
-        f"Yüz bulunan: {res['detected']}",
-        f"Dedektör: {res['used_detector']}",
-    ]
-    chips_html = "".join(f'<span class="meta-chip">{html.escape(c)}</span>' for c in chips)
+    meta = (
+        f"Süre: {res['duration']:.1f}s · Örneklenen kare: {res['sampled']} · "
+        f"Yüz bulunan: {res['detected']} · {res['used_detector']}"
+    )
     return (
-        '<div class="verdict-card">'
+        '<div class="verdict-box" style="border-left-color:#18181b">'
         '<div class="verdict-top">'
         f'<div class="verdict-emotion">Baskın Duygu: {html.escape(res["dominant_emotion"])}</div>'
         f'<div class="verdict-conf">%{pct:.1f} kare</div>'
         '</div>'
-        f'<div class="conf-track"><div class="conf-fill" style="width:{pct:.1f}%;background:#4f46e5"></div></div>'
-        f'<div class="meta-chips">{chips_html}</div></div>'
+        f'<div class="conf-track"><div class="conf-fill" style="width:{pct:.1f}%;background:#18181b"></div></div>'
+        f'<div class="verdict-meta">{html.escape(meta)}</div></div>'
     )
 
 
@@ -544,35 +477,27 @@ def build_ui(ckpt_path):
         for c in classes if c in COLORS
     )
     hero_html = f"""
-    <div class="hero">
-      <div class="hero-left">
-        <div class="hero-brand">
-          <div class="hero-icon">{_SCAN_ICON}</div>
-          <div class="hero-status"><span class="hero-dot"></span>FER2013 · Sıfırdan Eğitim · OpenCV YuNet</div>
-        </div>
-        <h1 class="hero-title">Yüz İfadesinden Duygu Tanıma</h1>
-        <p class="hero-sub">
-          Önceden eğitilmiş ağırlık olmadan sıfırdan eğitilmiş artık bağlantılı CNN
-          (<b>{ck['n_params']:,}</b> parametre/model · <b>{ens_txt}{tta_txt}</b>)
+    <div class="masthead">
+      <div class="masthead-left">
+        <div class="masthead-eyebrow">FER2013 · KENDİCNN V2 · {ens_txt.upper()}{tta_txt.upper()}</div>
+        <h1 class="masthead-title">Yüz İfadesinden Duygu Tanıma</h1>
+        <p class="masthead-sub">
+          Sıfırdan eğitilmiş artık bağlantılı CNN ({ck['n_params']:,} parametre/model), OpenCV YuNet yüz hizalama ve Ensemble Grad-CAM.
         </p>
-        <div class="hero-legend">{legend_html}</div>
+        <div class="masthead-legend">{legend_html}</div>
       </div>
-      <div class="hero-kpis">
-        <div class="kpi-card">
-          <div class="kpi-lbl">Test Doğruluğu</div>
-          <div class="kpi-val accent">{acc_str}</div>
+      <div class="masthead-stats">
+        <div class="stat-item">
+          <div class="stat-val">{acc_str}</div>
+          <div class="stat-lbl">Test Doğruluğu</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-lbl">Makro-F1 Skoru</div>
-          <div class="kpi-val">{f1_str}</div>
+        <div class="stat-item">
+          <div class="stat-val">{f1_str}</div>
+          <div class="stat-lbl">Makro-F1</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-lbl">Makro ROC-AUC</div>
-          <div class="kpi-val">{auc_str}</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-lbl">Çıkarım Yapısı</div>
-          <div class="kpi-val">{n_members}×{tta_txt if tta_txt else ' Model'}</div>
+        <div class="stat-item">
+          <div class="stat-val">{auc_str}</div>
+          <div class="stat-lbl">ROC-AUC</div>
         </div>
       </div>
     </div>
@@ -790,8 +715,8 @@ def build_ui(ckpt_path):
 
                 with gr.Group():
                     gr.HTML(
-                        f'<div class="section-bar">'
-                        f'<div class="section-bar-left">{_HEAT_ICON}<span>Ensemble Grad-CAM İncelemesi</span></div>'
+                        '<div class="section-bar">'
+                        '<div class="section-bar-title">Ensemble Grad-CAM İncelemesi</div>'
                         '<div class="section-bar-sub">Modelin karar verirken odaklandığı yüz bölgesi</div></div>'
                     )
                     with gr.Row():
@@ -901,5 +826,6 @@ if __name__ == "__main__":
         show_error=True,
         theme=THEME,
         css=CUSTOM_CSS,
+        head=LIGHT_HEAD,
         footer_links=[],
     )
